@@ -11,7 +11,7 @@ SECRETS = {os.getenv("RAPIDAPI_PROXY_SECRET"), os.getenv("GATEWAY_SECRET")} - {N
 def guard(request: Request, x_rapidapi_proxy_secret: Optional[str] = Header(None, include_in_schema=False),
           x_gateway_secret: Optional[str] = Header(None, include_in_schema=False)):
     """If secrets are configured, only the marketplace gateway may call us."""
-    if request.url.path in ("/", "/health", "/docs"):
+    if request.url.path in OPEN_PATHS:
         return
     if SECRETS and not ({x_rapidapi_proxy_secret, x_gateway_secret} & SECRETS):
         raise HTTPException(403, "Forbidden: call this API through the marketplace gateway.")
@@ -209,6 +209,9 @@ def slug(b: SlugIn):
             "seo_title": (b.title if len(b.title) <= 60 else b.title[:57] + "...")}
 
 # ---------------------------------------------------------------- LANDING PAGE
+SUPPORT_EMAIL = os.getenv("SUPPORT_EMAIL", "cartlytic.support@gmail.com")
+STATUS_URL = os.getenv("STATUS_URL", "")  # public UptimeRobot status page, optional
+UPDATED = "December 15, 2026"
 RAPIDAPI_URL = os.getenv("RAPIDAPI_URL", "#")   # set these in Render > Environment
 APIMARKET_URL = os.getenv("APIMARKET_URL", "#")
 LANDING = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -262,9 +265,10 @@ footer{padding:36px 0 56px;color:var(--mute);font-size:14px;border-top:1px solid
 .plan .pr{font-size:2.1rem;font-weight:800;letter-spacing:-.02em}.plan .pr small{font-size:.9rem;font-weight:500;color:var(--mute)}
 .plan ul{list-style:none;padding:0;margin:14px 0 0;color:var(--mute);font-size:15px}.plan li{padding:3px 0}
 @media(max-width:820px){.plans{grid-template-columns:1fr 1fr}}@media(max-width:520px){.plans{grid-template-columns:1fr}}
+.fl{display:flex;flex-wrap:wrap;gap:8px 22px;margin-bottom:18px}.fl a{color:var(--mute);text-decoration:none}.fl a:hover{color:var(--ink);text-decoration:underline}
 </style></head><body>
 <div class="wrap">
-<nav><span>Seller Toolkit API</span><span><a href="/docs">Docs</a> &nbsp;&nbsp; <a href="#endpoints">Endpoints</a> &nbsp;&nbsp; <a href="#pricing">Pricing</a></span></nav>
+<nav><span>Cartlytic <span style="color:var(--mute);font-weight:500">/ Seller Toolkit API</span></span><span><a href="/docs">Docs</a> &nbsp;&nbsp; <a href="#endpoints">Endpoints</a> &nbsp;&nbsp; <a href="#pricing">Pricing</a></span></nav>
 <header class="hero"><div>
 <h1>Seller math, as an API.</h1>
 <p class="lead">Profit after marketplace fees, VAT, shipping weight, barcode checks and order risk. Six tools, one key.</p>
@@ -307,13 +311,14 @@ footer{padding:36px 0 56px;color:var(--mute);font-size:14px;border-top:1px solid
 <div class="plan"><h3>Ultra</h3><div class="pr">$29.99<small>/mo</small></div><ul><li>50,000 requests / month</li><li>10 requests / sec</li><li>All endpoints</li></ul></div>
 <div class="plan"><h3>Mega</h3><div class="pr">$79.99<small>/mo</small></div><ul><li>250,000 requests / month</li><li>25 requests / sec</li><li>All endpoints</li></ul></div>
 </div></section>
-<footer>Estimates only, not tax or legal advice. Marketplace fees and VAT rates are reviewed every quarter.</footer>
+<footer><div class="fl"><a href="/about">About</a><a href="/faq">FAQ</a><a href="/changelog">Changelog</a><a href="/status">Status</a><a href="/support">Support</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/acceptable-use">Acceptable Use</a><a href="/cookies">Cookies</a><a href="/disclaimer">Disclaimer</a></div>
+&copy; 2026 Cartlytic &middot; <a href="mailto:__EMAIL__">__EMAIL__</a><br>Estimates only, not tax or legal advice. Marketplace fees and VAT rates are reviewed every quarter.</footer>
 </div></body></html>
 """
 
 @app.get("/", include_in_schema=False)
 def home(request: Request):
-    page = (LANDING.replace("__RAPID__", RAPIDAPI_URL).replace("__MARKET__", APIMARKET_URL)
+    page = (LANDING.replace("__EMAIL__", SUPPORT_EMAIL).replace("__RAPID__", RAPIDAPI_URL).replace("__MARKET__", APIMARKET_URL)
             .replace("__HOST__", request.headers.get("host", "your-api.onrender.com")))
     if not PUBLIC_DOCS:
         page = (page.replace('<a href="/docs">Docs</a> &nbsp;&nbsp; ', '')
@@ -330,3 +335,135 @@ def docs():
     if not PUBLIC_DOCS:
         raise HTTPException(404, "Not Found")
     return HTMLResponse(DOCS)
+
+# ---------------------------------------------------------------- INFO & LEGAL PAGES
+SHELL = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>__TITLE__ | Cartlytic Seller Toolkit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#EDF0F6;--ink:#0E1626;--mute:#4F5B73;--line:#C5CEE0;--tape:#2447F5;--paper:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0B1020;--ink:#E8EDF9;--mute:#9AA7C4;--line:#26314F;--tape:#7C93FF;--paper:#141B30}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Bricolage Grotesque",system-ui,sans-serif}
+.w{max-width:760px;margin:0 auto;padding:0 24px}a{color:var(--tape)}
+nav{padding:22px 0;font-weight:700;display:flex;justify-content:space-between}nav a{text-decoration:none;color:inherit}
+h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.03em;line-height:1.05;margin:24px 0 6px}
+h2{font-size:1.25rem;margin:34px 0 6px;letter-spacing:-.01em}.up{color:var(--mute);margin:0 0 28px;font-size:15px}
+p,li{color:var(--ink)}ul{padding-left:20px}li{margin:4px 0}
+.q{border-top:1px solid var(--line);padding:16px 0}.q h2{margin:0 0 4px;font-size:1.1rem}.q p{margin:0}
+.badge{display:inline-block;padding:6px 14px;border-radius:99px;font-weight:700;border:2px solid var(--line)}
+.ok{border-color:#1a9d57;color:#1a9d57}.bad{border-color:#d33;color:#d33}
+.ver{border-top:1px solid var(--line);padding:18px 0}.ver h2{margin:0 0 4px}
+footer{margin:56px 0 48px;padding-top:24px;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+.fl{display:flex;flex-wrap:wrap;gap:8px 20px;margin-bottom:14px}.fl a{color:var(--mute);text-decoration:none}.fl a:hover{text-decoration:underline}
+</style></head><body><div class="w">
+<nav><a href="/">Cartlytic <span style="font-weight:500;color:var(--mute)">/ Seller Toolkit API</span></a><a href="/">Home</a></nav>
+<h1>__TITLE__</h1><p class="up">Last updated: __UPDATED__</p>
+__BODY__
+<footer><div class="fl"><a href="/about">About</a><a href="/faq">FAQ</a><a href="/changelog">Changelog</a><a href="/status">Status</a><a href="/support">Support</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/acceptable-use">Acceptable Use</a><a href="/cookies">Cookies</a><a href="/disclaimer">Disclaimer</a></div>
+&copy; 2026 Cartlytic &middot; <a href="mailto:__EMAIL__">__EMAIL__</a></footer></div></body></html>"""
+
+TERMS = """<h2>1. Acceptance</h2><p>By subscribing to or using the Seller Toolkit API (the "API"), you agree to these terms. If you do not agree, do not use the API. The API is provided by Cartlytic ("Cartlytic", "we").</p>
+<h2>2. The service</h2><p>The API provides ecommerce calculations and validation tools: profit and fee estimates, VAT/GST calculations, barcode validation, shipping weight calculations, order risk scoring and SKU/slug generation.</p>
+<h2>3. Estimates only</h2><p>All outputs are estimates for general information. Marketplace fees, tax rates and carrier rules change often and may differ from what applies to you. Outputs are not tax, legal, financial or fraud-prevention advice. You are responsible for verifying results and for every decision you make using them, including approving or declining orders. See our <a href="/disclaimer">Disclaimer</a>.</p>
+<h2>4. Acceptable use</h2><p>You must follow our <a href="/acceptable-use">Acceptable Use Policy</a>.</p>
+<h2>5. Plans, limits and fair use</h2><p>Usage is subject to the quotas and rate limits of the plan you choose on the marketplace where you subscribed. Requests over your limit may be rejected or charged under that plan. We may throttle or block usage that harms the service. Billing, refunds and subscriptions are handled by that marketplace.</p>
+<h2>6. Availability</h2><p>The API is provided "as is" and "as available". We do not guarantee uninterrupted or error-free service and may change, suspend or discontinue features at any time, including for maintenance. See the <a href="/status">Status page</a>.</p>
+<h2>7. Data</h2><p>See our <a href="/privacy">Privacy Policy</a>. Do not send sensitive personal data such as payment card numbers or passwords. If you send customer data such as email addresses to the order risk endpoint, you are responsible for having a lawful basis to do so.</p>
+<h2>8. No warranty</h2><p>To the maximum extent permitted by law, we make no warranties, express or implied, including accuracy, merchantability, fitness for a particular purpose and non-infringement.</p>
+<h2>9. Limitation of liability</h2><p>To the maximum extent permitted by law, Cartlytic is not liable for indirect, incidental, special or consequential damages, or for lost profits, revenue, data or business arising from your use of the API. Our total liability for any claim is limited to the amount you paid for the API in the three months before the claim arose.</p>
+<h2>10. Suspension and termination</h2><p>We may suspend or end access if you breach these terms. You may stop using the API at any time by cancelling your subscription on the marketplace.</p>
+<h2>11. Changes</h2><p>We may update these terms from time to time. Continued use after an update means you accept the new terms.</p>
+<h2>12. Governing law</h2><p>These terms are governed by the laws of Kenya, without regard to conflict of law rules.</p>
+<h2>13. Contact</h2><p><a href="mailto:__EMAIL__">__EMAIL__</a></p>"""
+
+PRIVACY = """<h2>Who we are</h2><p>Cartlytic operates the Seller Toolkit API and this website. Contact: <a href="mailto:__EMAIL__">__EMAIL__</a>.</p>
+<h2>What we collect</h2><ul><li><strong>Request data.</strong> The JSON you send is processed to produce a response. We do not intentionally store request or response bodies.</li>
+<li><strong>Technical logs.</strong> Our hosting provider may log technical metadata such as IP address, time, endpoint and status code, which we use for security, debugging and abuse prevention.</li>
+<li><strong>Support messages.</strong> If you email us, we keep your message and address to reply to you.</li></ul>
+<h2>What we do not collect</h2><p>We do not run accounts or take payments ourselves. Subscriptions, billing and account details are handled by the marketplace you subscribe through (for example RapidAPI), under its own privacy policy. We do not sell personal data and do not use advertising trackers.</p>
+<h2>Order risk endpoint</h2><p>If you send customer details (such as an email address) to the order risk endpoint, you are the data controller and must have a lawful basis to do so. We process that data only to return a score, and do not keep it.</p>
+<h2>Third parties</h2><p>We use a hosting provider to run the API and Google Fonts to display this website. Those providers may receive technical data such as your IP address.</p>
+<h2>Retention</h2><p>Server logs are kept only for the period set by our hosting provider. Support emails are kept as long as needed to resolve your request.</p>
+<h2>Your rights</h2><p>You can ask us to access, correct or delete personal data we hold about you by emailing <a href="mailto:__EMAIL__">__EMAIL__</a>. We aim to handle personal data in line with applicable law, including Kenya's Data Protection Act, 2019.</p>
+<h2>Changes</h2><p>We may update this policy and will change the date above when we do.</p>"""
+
+AUP = """<p>This policy applies to everyone who uses the Seller Toolkit API. Breaking it may lead to throttling, suspension or removal of access.</p>
+<h2>You may not</h2><ul><li>Use the API for anything unlawful, fraudulent or deceptive.</li>
+<li>Overload or disrupt the service, or try to get around rate limits, quotas or authentication.</li>
+<li>Scrape, copy or reverse engineer the API to build a competing product.</li>
+<li>Resell or redistribute the API, or its raw output, as a competing API without written permission.</li>
+<li>Use the order risk score to unlawfully discriminate against any person or group, or as the only basis for a decision that significantly affects someone.</li>
+<li>Send malware, illegal content, payment card numbers, passwords or other sensitive data.</li>
+<li>Share or publish API keys, or use someone else's key.</li></ul>
+<h2>Reporting abuse</h2><p>Email <a href="mailto:__EMAIL__">__EMAIL__</a>.</p>"""
+
+SUPPORT = """<p>Questions, bugs or feature requests? Email us and we will get back to you.</p>
+<h2>Email</h2><p><a href="mailto:__EMAIL__">__EMAIL__</a></p>
+<h2>Response time</h2><p>We aim to reply within 2 business days.</p>
+<h2>Help us help you</h2><p>Please include the endpoint, the request you sent (without secrets), the response you got, and roughly when it happened.</p>
+<h2>Other places</h2><p>Check the <a href="/faq">FAQ</a> and the <a href="/status">Status page</a> first. For billing, refunds or subscription changes, contact the marketplace you bought through.</p>"""
+
+COOKIES = """<h2>Short version</h2><p>This website and the API do not set cookies and we do not use analytics or advertising trackers.</p>
+<h2>Fonts</h2><p>Pages load fonts from Google Fonts, so your browser connects to Google's servers, which may receive your IP address.</p>
+<h2>Marketplaces</h2><p>If you follow links to RapidAPI or other marketplaces, those sites use their own cookies under their own policies.</p>
+<h2>Questions</h2><p><a href="mailto:__EMAIL__">__EMAIL__</a></p>"""
+
+DISCLAIMER = """<p>The Seller Toolkit API gives estimates to help you make decisions. It is not a substitute for professional advice.</p>
+<h2>Fees and profit</h2><p>Marketplace fees are default estimates and vary by category, seller plan and region. Override them in your request and check each marketplace's current fee schedule.</p>
+<h2>Tax</h2><p>VAT/GST figures use standard rates only. Reduced rates, exemptions, thresholds, US sales tax and local rules are not covered. This is not tax advice, so confirm with a qualified accountant.</p>
+<h2>Shipping</h2><p>Dimensional weight uses common carrier divisors. Carriers change their rules, so confirm with your carrier before relying on a figure.</p>
+<h2>Barcodes</h2><p>A valid check digit shows that a code is well formed. It does not prove the code is registered or belongs to a given product.</p>
+<h2>Order risk score</h2><p>The score is a rule-based guide and can produce false positives and false negatives. Use it to support your own review, not as the only reason to accept or decline an order.</p>
+<h2>No guarantee</h2><p>We do our best to keep data current but do not guarantee accuracy, completeness or availability. See our <a href="/terms">Terms of Service</a>.</p>"""
+
+ABOUT = """<p>Seller Toolkit is a set of ecommerce calculators in one API, built by <strong>Cartlytic</strong> for online sellers and the developers who build tools for them.</p>
+<h2>Why it exists</h2><p>Every seller tool needs the same small pieces: fee math, VAT, barcode checks, shipping weight, order risk. Most teams rebuild them again and again. We built them once, tested them, and made them available through one API key.</p>
+<h2>What is inside</h2><ul><li>Profit and marketplace fee calculator</li><li>VAT/GST calculator for 40+ countries</li><li>UPC, EAN, GTIN and ISBN validator</li><li>Dimensional and billable shipping weight</li><li>Order risk scoring</li><li>SKU and slug generator</li></ul>
+<h2>Get in touch</h2><p>Feedback and feature ideas are welcome at <a href="mailto:__EMAIL__">__EMAIL__</a>.</p>"""
+
+CHANGELOG = """<div class="ver"><h2>1.0.0 &mdash; December 15, 2026</h2><p>First public release.</p><ul>
+<li>Profit and fee calculator for Amazon, eBay, Etsy, Walmart, Shopify and TikTok Shop</li>
+<li>VAT/GST calculator and rates list for 40+ countries</li>
+<li>UPC, EAN, GTIN and ISBN validation, plus check digit generator</li>
+<li>Dimensional weight and billable weight calculator</li>
+<li>Order risk scoring</li><li>SEO slug and SKU generator</li>
+<li>Website, support, legal and status pages</li></ul></div>
+<p class="up">New versions will be listed here, newest first.</p>"""
+
+FAQ = """<div class="q"><h2>Is there a free plan?</h2><p>Yes. Subscribe to the free Basic plan on the marketplace to test every endpoint with a small monthly quota.</p></div>
+<div class="q"><h2>How do I authenticate?</h2><p>Subscribe through a marketplace such as RapidAPI and use the API key it gives you. The marketplace passes your requests to our servers.</p></div>
+<div class="q"><h2>How accurate are the fees and VAT rates?</h2><p>They are sensible defaults and reviewed regularly, but they change. Override them in your request when you need exact figures. See the <a href="/disclaimer">Disclaimer</a>.</p></div>
+<div class="q"><h2>Which marketplaces and countries are supported?</h2><p>Amazon, eBay, Etsy, Walmart, Shopify and TikTok Shop for fees, and 40+ countries for VAT/GST. Use <code>custom</code> or override values for anything else.</p></div>
+<div class="q"><h2>Is the order risk score a fraud guarantee?</h2><p>No. It is a rule-based guide to support your own review.</p></div>
+<div class="q"><h2>Do you store my data?</h2><p>We do not intentionally store request or response bodies. See the <a href="/privacy">Privacy Policy</a>.</p></div>
+<div class="q"><h2>The first request was slow. Why?</h2><p>If the service has been idle it can take up to a minute to wake up. After that responses are fast.</p></div>
+<div class="q"><h2>How do billing and refunds work?</h2><p>Through the marketplace you subscribed on. Contact them for billing questions.</p></div>
+<div class="q"><h2>Can I request a feature?</h2><p>Yes, email <a href="mailto:__EMAIL__">__EMAIL__</a>.</p></div>"""
+
+STATUS = """<p><span id="b" class="badge">Checking&hellip;</span></p><p id="t" class="up"></p>
+__STATUSLINK__
+<p>If the service has been idle, the first request can take up to a minute to wake up. If the badge says unreachable for more than a few minutes, email <a href="mailto:__EMAIL__">__EMAIL__</a>.</p>
+<script>
+(function(){var b=document.getElementById('b'),t=document.getElementById('t');
+function set(x,c){b.textContent=x;b.className='badge '+c;t.textContent='Checked '+new Date().toLocaleString()}
+var ctl=new AbortController();setTimeout(function(){ctl.abort()},65000);
+fetch('/health',{cache:'no-store',signal:ctl.signal}).then(function(r){return r.ok?r.json():Promise.reject()}).then(function(){set('All systems operational','ok')}).catch(function(){set('Unreachable','bad')});})();
+</script>"""
+
+PAGES = {"/terms": ("Terms of Service", TERMS), "/privacy": ("Privacy Policy", PRIVACY),
+         "/acceptable-use": ("Acceptable Use Policy", AUP), "/support": ("Support", SUPPORT),
+         "/cookies": ("Cookie Policy", COOKIES), "/disclaimer": ("Disclaimer", DISCLAIMER),
+         "/about": ("About Seller Toolkit", ABOUT), "/changelog": ("Changelog", CHANGELOG),
+         "/faq": ("FAQ", FAQ), "/status": ("Status", STATUS)}
+OPEN_PATHS = {"/", "/health", "/docs", *PAGES}
+
+def _register(path, title, body):
+    @app.get(path, include_in_schema=False)
+    def view():
+        link = (f'<p><a href="{STATUS_URL}">View uptime history</a></p>' if STATUS_URL else "")
+        html = (SHELL.replace("__BODY__", body).replace("__TITLE__", title)
+                .replace("__STATUSLINK__", link).replace("__EMAIL__", SUPPORT_EMAIL).replace("__UPDATED__", UPDATED))
+        return HTMLResponse(html)
+for _p, (_t, _b) in PAGES.items():
+    _register(_p, _t, _b)
